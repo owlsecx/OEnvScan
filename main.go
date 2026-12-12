@@ -9,7 +9,7 @@
 //	.env / config files, the process environment and other processes'
 //	environments, then weighs them by context: git exposure, file
 //	permissions, template files, secret reuse and .env ↔ .env.example drift.
-//	v1.1 adds git-history scanning, a generic high-entropy rule,
+//	It also adds git-history scanning, a generic high-entropy rule,
 //	baselines / .oenvscanignore and an opt-in --fix mode. Without --fix
 //	nothing is modified; nothing is ever uploaded or validated online.
 //
@@ -33,7 +33,7 @@ const TAGLINE = ".env / Environment Secret & Misconfig Scanner"
 
 const SUBLINE = "Secrets · Entropy · Git History · Perms · Drift · Baseline · Fix"
 
-const VERSION = "1.1"
+const VERSION = "1.0"
 
 const AUTHOR = "khaled.s.haddad"
 

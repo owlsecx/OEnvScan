@@ -74,11 +74,11 @@ func (s *scanner) ScanHistory(root string) (int, error) {
 		return 0, fmt.Errorf("%s is not inside a git repository", root)
 	}
 	args := []string{"-C", repo, "-c", "core.quotepath=off", "log", "--all", "-p", "-U0", "--no-color",
-		"--no-ext-diff", "--no-renames", "--diff-filter=AM", "--format=%x01C %H%x09%an%x09%ad", "--date=short"}
+		"--no-ext-diff", "--no-textconv", "--no-renames", "--diff-filter=AM", "--format=%x01C %H%x09%an%x09%ad", "--date=short"}
 	if historyMax > 0 {
 		args = append(args, fmt.Sprintf("--max-count=%d", historyMax))
 	}
-	cmd := exec.Command(bin, args...)
+	cmd := gitCommand(bin, args...)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return 0, err
@@ -144,7 +144,7 @@ func (s *scanner) ScanHistory(root string) (int, error) {
 		vf, ok := head[h.path]
 		if !ok {
 			vf = map[string]bool{}
-			if data, err := exec.Command(bin, "-C", repo, "show", "HEAD:"+h.path).Output(); err == nil {
+			if data, err := gitCommand(bin, "-C", repo, "show", "--no-textconv", "HEAD:"+h.path).Output(); err == nil {
 				kind := kindRaw
 				if isTargetFile(h.path) {
 					kind = kindOf(h.path)

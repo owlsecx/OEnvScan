@@ -75,13 +75,12 @@ var stdin = bufio.NewReader(os.Stdin)
 
 func prompt(label string) string {
 	fmt.Print("  " + col("[»] ", YLW) + col(label+": ", W))
-	s, _ := stdin.ReadString('\n')
-	return strings.TrimSpace(s)
+	return readLine()
 }
 
 func pause() {
 	fmt.Print(col("\n  [↩] Press Enter to continue...", YLW))
-	stdin.ReadString('\n')
+	readLine()
 }
 
 // sectionHeader prints a ⬡ heading between two cyan rules.

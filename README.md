@@ -4,16 +4,16 @@
 Secrets · Tokens · Git Exposure · Permissions · History · Drift · Grade</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000" alt="Category OForensics"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Go 1.22+"/>
-  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Go-1.22%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OEnvScan/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OEnvScan/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -71,11 +71,13 @@ OEnvScan.
   `/proc/<pid>/environ`
 - **Token assessment** — decodes and summarises JWTs and other tokens
 - **Masked by default** — secret values are masked so reports are safe to share
-- **Baselines & ignores** — accept findings via a baseline, `.oenvscanignore`, or
+- **Baselines & ignores** — accept findings via a baseline (it also tells what is
+  gone since), `.oenvscanignore`, or
   inline `# oenvscan:ignore`
 - **Safe fixes (opt-in)** — `--fix` can `chmod 600`, add to `.gitignore`, and write a
   sanitised `.env.example`; `--dry-run` shows the plan and changes nothing
-- **Posture grading** A+ to F, reports as `txt`, `md`, `json`, `csv` or `sarif`
+- **Posture grading** A+ to F, reports as `txt`, `md`, `json`,
+  `csv`, `sarif` or `html`
 - Standard library only — no third-party modules, a single static binary
 
 ---
@@ -91,7 +93,7 @@ OEnvScan.
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OEnvScan` from the
-[v1.0 release](https://github.com/owlsecx/OEnvScan/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OEnvScan/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OEnvScan
@@ -137,9 +139,12 @@ OEnvScan --env
 
 # see it work on a synthetic demo project
 OEnvScan --demo
+
+# one self-contained page; what the baseline accepts stays listed
+OEnvScan ./repo --baseline accepted.json --output report.html
 ```
 
-Run `OEnvScan --help` for every flag. Exit codes: `0` clean, `1` error,
+Run `OEnvScan --help` for every flag. Exit codes: `0` clean, `1` error or nothing recognised,
 `3` HIGH/CRITICAL findings present.
 
 ---
@@ -162,6 +167,8 @@ fix.go         safe-fix planning and application
 tui.go         interactive menu and screens
 help.go        in-app help pages
 selftest.go    synthetic demo project and detection self-tests
+html.go        parts of the HTML page
+report_html.go HTML report and output format
 ```
 
 ---

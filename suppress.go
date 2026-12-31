@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -22,6 +23,8 @@ type suppressor struct {
 	fps      map[string]bool
 	sources  []string
 	baseline int
+	known    map[string]string // fingerprint of the baseline → what it was
+	seen     map[string]bool
 }
 
 var reRuleID = regexp.MustCompile(`^ENV-[A-Z0-9-]+$`)
@@ -67,7 +70,10 @@ func (sp *suppressor) loadBaseline(path string) error {
 	}
 	var doc struct {
 		Fingerprints []struct {
-			FP string `json:"fp"`
+			FP   string `json:"fp"`
+			Rule string `json:"rule"`
+			File string `json:"file"`
+			Key  string `json:"key"`
 		} `json:"fingerprints"`
 		Findings []Finding `json:"findings"`
 	}
@@ -77,13 +83,19 @@ func (sp *suppressor) loadBaseline(path string) error {
 	if sp.fps == nil {
 		sp.fps = map[string]bool{}
 	}
+	if doc.Fingerprints == nil && doc.Findings == nil {
+		return fmt.Errorf("%s: not an OEnvScan baseline / JSON report", path)
+	}
+	sp.known = map[string]string{}
 	for _, f := range doc.Fingerprints {
 		sp.fps[f.FP] = true
+		sp.known[f.FP] = strings.TrimSpace(f.Rule + "  " + f.File + "  " + f.Key)
 		sp.baseline++
 	}
 	for _, f := range doc.Findings {
 		if f.Fingerprint != "" {
 			sp.fps[f.Fingerprint] = true
+			sp.known[f.Fingerprint] = strings.TrimSpace(f.RuleID + "  " + relPath(f.File) + "  " + f.Key)
 			sp.baseline++
 		}
 	}
@@ -104,11 +116,30 @@ func globMatch(g, p string) bool {
 	return strings.HasPrefix(p, d) || strings.Contains(p, "/"+d)
 }
 
+// resolved lists the baseline entries that no longer exist.
+func (sp *suppressor) resolved() []string {
+	if sp == nil {
+		return nil
+	}
+	var out []string
+	for fp, what := range sp.known {
+		if !sp.seen[fp] {
+			out = append(out, what)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (sp *suppressor) match(f Finding) bool {
 	if sp == nil {
 		return false
 	}
 	if sp.fps[f.Fingerprint] {
+		if sp.seen == nil {
+			sp.seen = map[string]bool{}
+		}
+		sp.seen[f.Fingerprint] = true
 		return true
 	}
 	p := filepath.ToSlash(relPath(f.File))

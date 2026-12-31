@@ -1,6 +1,8 @@
 package main
 
-import "regexp"
+import (
+	"regexp"
+)
 
 // ruleInfo documents every rule ID (catalog view + SARIF rules + fix text).
 type ruleInfo struct {

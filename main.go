@@ -9,7 +9,7 @@
 //	.env / config files, the process environment and other processes'
 //	environments, then weighs them by context: git exposure, file
 //	permissions, template files, secret reuse and .env ↔ .env.example drift.
-//	It also adds git-history scanning, a generic high-entropy rule,
+//	It has git-history scanning, a generic high-entropy rule,
 //	baselines / .oenvscanignore and an opt-in --fix mode. Without --fix
 //	nothing is modified; nothing is ever uploaded or validated online.
 //
@@ -33,7 +33,7 @@ const TAGLINE = ".env / Environment Secret & Misconfig Scanner"
 
 const SUBLINE = "Secrets · Entropy · Git History · Perms · Drift · Baseline · Fix"
 
-const VERSION = "1.0"
+const VERSION = "2.0.0"
 
 const AUTHOR = "khaled.s.haddad"
 
@@ -62,7 +62,8 @@ func usage() {
 FLAGS:
   --env              Scan this process's environment
   --proc             Scan /proc/<pid>/environ of every readable process
-  --format FMT       txt | md | json | csv | sarif   (default: coloured TUI report)
+  --format FMT       txt | md | json | csv | sarif | html
+                     (default: from the ending of --output, else a coloured report)
   --output FILE      Write the report to FILE (mode 0600)
   --min-sev SEV      Hide findings below SEV (INFO|LOW|MEDIUM|HIGH|CRITICAL)
   --exclude PATTERN  Skip paths matching PATTERN (glob on name, or substring); repeatable
@@ -93,9 +94,11 @@ OTHER:
   --selftest         Run the detection regression suite
   --no-color         Disable colours
   --version          Print version
+  --help             Show this help
 
 EXIT CODES:
-  0 clean (nothing HIGH or above) · 1 error · 3 HIGH/CRITICAL findings present
+  0 clean (nothing HIGH or above) · 1 error or nothing recognised
+  3 HIGH/CRITICAL findings present
 
 EXAMPLES:
   OEnvScan .
@@ -262,6 +265,8 @@ func main() {
 		for _, f := range rep.Findings {
 			if sevRank[f.Severity] >= sevRank[minSev] {
 				keep = append(keep, f)
+			} else {
+				rep.Hidden++
 			}
 		}
 		if keep == nil {
@@ -285,7 +290,7 @@ func main() {
 			printFixes(planFixes(rep), !*fDry)
 		}
 	} else {
-		out, err := render(rep, *fFormat)
+		out, err := render(rep, formatFor(*fFormat, *fOutput))
 		if err != nil {
 			errMsg(err.Error())
 			os.Exit(1)
@@ -314,5 +319,8 @@ func main() {
 	}
 	if rep.Counts[SevCritical]+rep.Counts[SevHigh] > 0 {
 		os.Exit(3)
+	}
+	if rep.Unknown {
+		os.Exit(1)
 	}
 }

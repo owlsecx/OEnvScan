@@ -27,6 +27,7 @@ type valueLoc struct {
 type scanner struct {
 	findings []Finding
 	files    int
+	settings int                   // recognised settings: 0 means there was nothing to judge
 	values   map[string][]valueLoc // secret value → where it appears (reuse detection)
 	warns    []string
 	maxSize  int64
@@ -89,6 +90,7 @@ func (s *scanner) scanContent(name string, data []byte, kind fileKind, template 
 		if !e.hasKV {
 			continue
 		}
+		s.settings++
 		key, val := e.key, e.val
 		if kind == kindEnv {
 			if prev, ok := seenKey[key]; ok {
@@ -308,7 +310,7 @@ func (s *scanner) ScanEnviron(label string, env []string) {
 	var buf bytes.Buffer
 	for _, kv := range env {
 		k, v, ok := strings.Cut(kv, "=")
-		if !ok || strings.ContainsAny(v, "\n") {
+		if !ok {
 			continue
 		}
 		buf.WriteString(k + "=" + strconv.Quote(v) + "\n")
@@ -360,6 +362,7 @@ func (s *scanner) ScanProcs() (int, error) {
 			f.Line = 0
 			s.findings = append(s.findings, f)
 		}
+		s.settings += sub.settings
 		for v, locs := range sub.values {
 			s.values[v] = append(s.values[v], locs...)
 		}
@@ -459,16 +462,19 @@ func (s *scanner) Finish(target, minSev string) Report {
 			fmt.Sprintf("value #%s shared by %d keys: %s", fingerprint(v), len(keys), strings.Join(uniq(where), ", ")))
 		s.findings = append(s.findings, f)
 	}
-	var fs []Finding
-	suppressed := 0
+	var fs, accepted []Finding
+	counts, hidden := map[string]int{}, 0
 	for _, f := range s.findings {
 		f.Fingerprint = findingFP(f)
 		if s.sup.match(f) {
-			suppressed++
+			accepted = append(accepted, f)
 			continue
 		}
+		counts[f.Severity]++
 		if sevRank[f.Severity] >= sevRank[minSev] {
 			fs = append(fs, f)
+		} else {
+			hidden++
 		}
 	}
 	sort.SliceStable(fs, func(i, j int) bool {
@@ -483,15 +489,16 @@ func (s *scanner) Finish(target, minSev string) Report {
 	if fs == nil {
 		fs = []Finding{}
 	}
-	rep := Report{Tool: APPNAME, Version: VERSION, Target: target, Files: s.files, Suppressed: suppressed,
+	rep := Report{Tool: APPNAME, Version: VERSION, Target: target, Files: s.files, Suppressed: len(accepted), Accepted: accepted,
+		Hidden: hidden, Resolved: s.sup.resolved(),
 		Generated: time.Now().UTC().Format(time.RFC3339), Findings: fs, Counts: map[string]int{}}
 	for _, sv := range sevOrder {
-		rep.Counts[sv] = 0
-	}
-	for _, f := range fs {
-		rep.Counts[f.Severity]++
+		rep.Counts[sv] = counts[sv]
 	}
 	rep.Score, rep.Grade = grade(rep.Counts)
+	if s.settings == 0 && len(s.findings) == 0 {
+		rep.Unknown, rep.Score, rep.Grade = true, 0, "N/A"
+	}
 	return rep
 }
 

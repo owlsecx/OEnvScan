@@ -79,6 +79,10 @@ type Report struct {
 	Score      int            `json:"score"`
 	Grade      string         `json:"grade"`
 	Findings   []Finding      `json:"findings"`
+	Accepted   []Finding      `json:"accepted,omitempty"`
+	Resolved   []string       `json:"resolved,omitempty"` // in the baseline, no longer found
+	Hidden     int            `json:"hidden,omitempty"`
+	Unknown    bool           `json:"not_recognised,omitempty"` // nothing to grade
 }
 
 // newFinding fills title/severity/fix from the catalog.
@@ -151,15 +155,28 @@ func printReport(rep Report, warns []string) {
 		cs = append(cs, sevColor(fmt.Sprintf("%s %d", sv, rep.Counts[sv])))
 	}
 	kv("Findings", strings.Join(cs, col("  ·  ", DIM)))
-	kv("Posture", gradeColor(rep.Grade)+col(fmt.Sprintf("  (score %d/100)", rep.Score), DIM))
+	if rep.Unknown {
+		kv("Posture", "no grade")
+	} else {
+		kv("Posture", gradeColor(rep.Grade)+col(fmt.Sprintf("  (score %d/100)", rep.Score), DIM))
+	}
 	if rep.Suppressed > 0 {
-		kv("Suppressed", fmt.Sprintf("%d (ignore file / baseline)", rep.Suppressed))
+		kv("Accepted", fmt.Sprintf("%d (ignore file / baseline), listed in every saved report", rep.Suppressed))
+	}
+	if len(rep.Resolved) > 0 {
+		kv("Resolved", fmt.Sprintf("%d of the baseline are gone", len(rep.Resolved)))
 	}
 	fmt.Println()
 	for _, w := range warns {
 		warnMsg(w)
 	}
-	if len(rep.Findings) == 0 {
+	if n := rep.note(); n != "" {
+		warnMsg(n)
+	}
+	if rep.Unknown {
+		return
+	}
+	if len(rep.Findings) == 0 && rep.Hidden == 0 {
 		okMsg("No secrets or misconfigurations detected.")
 		return
 	}
@@ -202,7 +219,16 @@ func exportTXT(r Report) string {
 	fmt.Fprintf(&b, "%s v%s — %s\n", APPNAME, VERSION, TAGLINE)
 	fmt.Fprintf(&b, "Target   : %s\nGenerated: %s\nFiles    : %d\nGrade    : %s (%d/100)\n", r.Target, r.Generated, r.Files, r.Grade, r.Score)
 	if r.Suppressed > 0 {
-		fmt.Fprintf(&b, "Suppressed: %d (ignore file / baseline)\n", r.Suppressed)
+		fmt.Fprintf(&b, "Accepted : %d (ignore file / baseline, not counted)\n", r.Suppressed)
+		for _, f := range r.Accepted {
+			fmt.Fprintf(&b, "  accepted %s  %s  %s\n", f.RuleID, location(f), f.Key)
+		}
+	}
+	for _, x := range r.Resolved {
+		fmt.Fprintf(&b, "  resolved %s\n", x)
+	}
+	if n := r.note(); n != "" {
+		b.WriteString("Note     : " + n + "\n")
 	}
 	for _, sv := range sevOrder {
 		fmt.Fprintf(&b, "  %-8s %d\n", sv, r.Counts[sv])
@@ -329,8 +355,10 @@ func render(r Report, format string) (string, error) {
 		return exportCSV(r), nil
 	case "sarif":
 		return exportSARIF(r), nil
+	case "html", "htm":
+		return exportHTML(r), nil
 	}
-	return "", fmt.Errorf("unknown format %q (txt|md|json|csv|sarif)", format)
+	return "", fmt.Errorf("unknown format %q (txt|md|json|csv|sarif|html)", format)
 }
 
 func writeOut(content, path string) error {

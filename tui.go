@@ -27,7 +27,7 @@ func init() {
 		{"Rule catalog", "every rule, severity and fix", uiCatalog},
 		{"Fix last scan", "chmod · .gitignore · sanitised template", uiFix},
 		{"Save baseline", "accept last scan's findings for CI", uiBaseline},
-		{"Export last report", "txt · md · json · csv · sarif", uiExport},
+		{"Export last report", "txt · md · json · csv · sarif · html", uiExport},
 		{"Run demo", "synthetic project in a temp dir", uiDemo},
 		{"Self-test", "built-in detection regression suite", uiSelfTest},
 	}
@@ -50,7 +50,6 @@ func mainMenu() {
 		rule()
 		c := strings.TrimLeft(prompt("Select option"), "0")
 		if c == "" {
-			clear()
 			okMsg("Goodbye.")
 			return
 		}
@@ -212,6 +211,7 @@ func uiDrift() {
 	s := newScanner()
 	s.files = 2
 	s.findings = compareDrift(e, t)
+	s.settings = 1
 	finishUI(s, e+" ↔ "+t)
 }
 
@@ -248,9 +248,9 @@ func uiExport() {
 		warnMsg("Run a scan first.")
 		return
 	}
-	f := prompt("format [txt|md|json|csv|sarif]")
+	f := prompt("format [txt|md|json|csv|sarif|html, blank = from the file name]")
 	out := prompt("output file (blank = stdout)")
-	s, err := render(*lastReport, f)
+	s, err := render(*lastReport, formatFor(f, out))
 	if err != nil {
 		errMsg(err.Error())
 		return

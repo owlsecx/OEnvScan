@@ -253,21 +253,15 @@ func collapseWordlist(name string, fs []Finding) []Finding {
 			n++
 		}
 	}
-	if n < 5 {
+	if n < 5 || kindOf(name) == kindEnv { // a .env is live config, never a wordlist
 		return fs
 	}
 	out := fs[:0:0]
 	first := 0
 	for _, f := range fs {
 		switch f.RuleID {
-		case "ENV-WEAK", "ENV-SHORT", "ENV-LOW-ENTROPY", "ENV-HARDCODED", "ENV-EMPTY", "ENV-PLACEHOLDER":
+		case "ENV-WEAK", "ENV-SHORT", "ENV-LOW-ENTROPY", "ENV-EMPTY", "ENV-PLACEHOLDER":
 			if first == 0 || f.Line < first {
-				first = f.Line
-			}
-			continue
-		}
-		if f.RuleID == "ENV-WEAK" {
-			if first == 0 {
 				first = f.Line
 			}
 			continue
